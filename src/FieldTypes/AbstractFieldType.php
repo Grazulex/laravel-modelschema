@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Grazulex\LaravelModelschema\FieldTypes;
 
 use Grazulex\LaravelModelschema\Contracts\FieldTypeInterface;
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 
 /**
  * Abstract base class for field types
@@ -108,10 +109,8 @@ abstract class AbstractFieldType implements FieldTypeInterface
         $method = $this->getMigrationMethod();
         $params = $this->getMigrationParameters($config);
 
-        $paramString = $params === []
-            ? "'{$fieldName}'"
-            : "'{$fieldName}', ".implode(', ', array_map(fn ($p) => is_string($p) ? "'{$p}'" : $p, $params));
+        $arguments = array_map(fn (mixed $param): string => PhpLiteral::export($param), [$fieldName, ...$params]);
 
-        return "\$table->{$method}({$paramString})";
+        return '$table->'.PhpLiteral::identifier($method).'('.implode(', ', $arguments).')';
     }
 }

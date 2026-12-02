@@ -19,8 +19,12 @@ final class YamlLineLocator
 {
     /**
      * Matches a mapping key at the start of a line: double-quoted, single-quoted or plain
+     *
+     * A plain key runs up to the first ":" followed by a space (or the end of the line) and
+     * never contains "#". Its trailing spaces are captured and removed by decodeKey().
+     * Possessive quantifiers keep the match linear on long lines.
      */
-    private const KEY_PATTERN = '/^(?:"((?:[^"\\\\]|\\\\.)*)"|\'((?:[^\']|\'\')*)\'|([^\s#\'"{}\[\],|>!&*%@`?][^#]*?))\s*:(?=\s|$)/u';
+    private const KEY_PATTERN = '/^(?:"((?:[^"\\\\]|\\\\.)*+)"|\'((?:[^\']|\'\')*+)\'|([^\s#\'"{}\[\],|>!&*%@`?](?:[^#:]|:(?=\S))*+))\s*:(?=\s|$)/u';
 
     /**
      * Matches a sequence item indicator ("- ")

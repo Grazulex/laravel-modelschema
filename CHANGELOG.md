@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.8.0] - 2026-12-02
+
+### Security
+
+- Generated validation rules keep the schema constraints: enum fields get an `in:<values>` rule, field-level `values` are kept, and declared `rules`/`validation`, `length` (`max:`) and `unique` (`unique:<table>,<column>`) are merged. **Regenerate files produced by older versions.** See [GHSA-rj5h-hm6v-qfwh](https://github.com/Grazulex/laravel-modelschema/security/advisories/GHSA-rj5h-hm6v-qfwh).
+- The YAML line lookup regex is linear. See [GHSA-v38v-qvvg-frhf](https://github.com/Grazulex/laravel-modelschema/security/advisories/GHSA-v38v-qvvg-frhf).
+- Schema values are escaped in generated PHP snippets; an invalid class, relation or method name throws `InvalidArgumentException`.
+
+### Changed
+
+- `symfony/yaml` constraint raised to `^7.4.23|^8.2`.
+
+### Upgrade notes
+
+- Generated rules are stricter: values outside an enum list or over the declared length are now rejected.
+- Field-level `values` (`enum`/`set`) are copied to `attributes.values`: `toArray()` and YAML exports show them, alter migrations generate `enum(...)`, and TypeScript output becomes a literal union.
+
 ## [1.3.3] - 2026-11-01
 
 ### Changed

@@ -7,6 +7,7 @@ namespace Grazulex\LaravelModelschema\Services\Generation\Generators;
 use Grazulex\LaravelModelschema\Contracts\GeneratorInterface;
 use Grazulex\LaravelModelschema\Exceptions\SchemaException;
 use Grazulex\LaravelModelschema\Schema\ModelSchema;
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 
 /**
  * Abstract base class for all generators
@@ -116,7 +117,7 @@ abstract class AbstractGenerator implements GeneratorInterface
             return '';
         }
 
-        $formatted = array_map(fn ($field): string => "'{$field}'", $fields);
+        $formatted = array_map(fn ($field): string => PhpLiteral::export((string) $field), $fields);
 
         return implode(",\n        ", $formatted);
     }
@@ -132,7 +133,7 @@ abstract class AbstractGenerator implements GeneratorInterface
 
         $formatted = [];
         foreach ($casts as $field => $cast) {
-            $formatted[] = "'{$field}' => '{$cast}'";
+            $formatted[] = PhpLiteral::export((string) $field).' => '.PhpLiteral::export((string) $cast);
         }
 
         return implode(",\n        ", $formatted);
@@ -158,9 +159,9 @@ abstract class AbstractGenerator implements GeneratorInterface
      */
     protected function generateRelationshipMethod($relationship): string
     {
-        $methodName = $relationship->name;
-        $relationType = $relationship->type;
-        $relatedModel = $relationship->model ?? 'RelatedModel';
+        $methodName = PhpLiteral::identifier($relationship->name);
+        $relationType = PhpLiteral::identifier($relationship->type);
+        $relatedModel = PhpLiteral::className(str_replace('\\\\', '\\', $relationship->model ?? 'RelatedModel'));
 
         $method = "    /**\n";
         $method .= "     * {$relationType} relationship\n";
@@ -171,11 +172,11 @@ abstract class AbstractGenerator implements GeneratorInterface
 
         // Add additional parameters based on relationship type
         if (isset($relationship->foreignKey)) {
-            $method .= ", '{$relationship->foreignKey}'";
+            $method .= ', '.PhpLiteral::export($relationship->foreignKey);
         }
 
         if (isset($relationship->localKey)) {
-            $method .= ", '{$relationship->localKey}'";
+            $method .= ', '.PhpLiteral::export($relationship->localKey);
         }
 
         $method .= ");\n";

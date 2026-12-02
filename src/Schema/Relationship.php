@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Grazulex\LaravelModelschema\Schema;
 
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 use InvalidArgumentException;
 
 /**
@@ -82,11 +83,11 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpLiteral::export($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpLiteral::export($this->localKey);
         }
 
         return 'return $this->belongsTo('.implode(', ', $params).');';
@@ -98,11 +99,11 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpLiteral::export($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpLiteral::export($this->localKey);
         }
 
         return 'return $this->hasOne('.implode(', ', $params).');';
@@ -114,11 +115,11 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpLiteral::export($this->foreignKey);
         }
 
         if (! in_array($this->localKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->localKey}'";
+            $params[] = PhpLiteral::export($this->localKey);
         }
 
         return 'return $this->hasMany('.implode(', ', $params).');';
@@ -130,7 +131,7 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->pivotTable, [null, '', '0'], true)) {
-            $params[] = "'{$this->pivotTable}'";
+            $params[] = PhpLiteral::export($this->pivotTable);
         }
 
         $methodCall = 'return $this->belongsToMany('.implode(', ', $params).')';
@@ -140,7 +141,7 @@ final class Relationship
         }
 
         if ($this->pivotFields !== []) {
-            $pivotFields = "'".implode("', '", $this->pivotFields)."'";
+            $pivotFields = implode(', ', array_map(fn (mixed $field): string => PhpLiteral::export($field), $this->pivotFields));
             $methodCall .= "->withPivot({$pivotFields})";
         }
 
@@ -158,7 +159,7 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpLiteral::export($this->foreignKey);
         }
 
         return 'return $this->morphOne('.implode(', ', $params).');';
@@ -170,7 +171,7 @@ final class Relationship
         $params = [$modelClass.'::class'];
 
         if (! in_array($this->foreignKey, [null, '', '0'], true)) {
-            $params[] = "'{$this->foreignKey}'";
+            $params[] = PhpLiteral::export($this->foreignKey);
         }
 
         return 'return $this->morphMany('.implode(', ', $params).');';
@@ -178,9 +179,13 @@ final class Relationship
 
     /**
      * Format model class name for PHP code generation
+     *
+     * @throws InvalidArgumentException When the model is not a valid class name
      */
     private function formatModelClass(string $modelClass): string
     {
+        PhpLiteral::className(str_replace('\\\\', '\\', $modelClass));
+
         // If it already starts with a backslash, return as is
         if (str_starts_with($modelClass, '\\')) {
             return $modelClass;

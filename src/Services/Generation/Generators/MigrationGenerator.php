@@ -6,6 +6,7 @@ namespace Grazulex\LaravelModelschema\Services\Generation\Generators;
 
 use Grazulex\LaravelModelschema\Schema\Field;
 use Grazulex\LaravelModelschema\Schema\ModelSchema;
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 use InvalidArgumentException;
 
 /**
@@ -99,7 +100,7 @@ class MigrationGenerator extends AbstractGenerator
     protected function generateFieldDefinition(Field $field): string
     {
         $fieldType = $this->getMigrationFieldType($field);
-        $definition = "            \$table->{$fieldType}('{$field->name}'";
+        $definition = "            \$table->{$fieldType}(".PhpLiteral::export($field->name);
 
         // Add length for string fields
         if ($field->type === 'string' && $field->length !== null) {
@@ -122,12 +123,11 @@ class MigrationGenerator extends AbstractGenerator
         }
 
         if ($field->default !== null) {
-            $defaultValue = is_string($field->default) ? "'{$field->default}'" : $field->default;
-            $definition .= "->default({$defaultValue})";
+            $definition .= '->default('.PhpLiteral::export($field->default).')';
         }
 
         if ($field->comment !== null) {
-            $definition .= "->comment('{$field->comment}')";
+            $definition .= '->comment('.PhpLiteral::export($field->comment).')';
         }
 
         return $definition.';';
@@ -158,7 +158,7 @@ class MigrationGenerator extends AbstractGenerator
 
         foreach ($schema->getAllFields() as $field) {
             if ($field->index && ! $field->unique) {
-                $indexes[] = "            \$table->index('{$field->name}');";
+                $indexes[] = '            $table->index('.PhpLiteral::export($field->name).');';
             }
         }
 
@@ -174,7 +174,7 @@ class MigrationGenerator extends AbstractGenerator
                 $foreignKey = $relationship->foreignKey ?? $relationship->name.'_id';
                 $referencedTable = \Illuminate\Support\Str::snake(\Illuminate\Support\Str::plural($relationship->model));
 
-                $foreignKeys[] = "            \$table->foreign('{$foreignKey}')->references('id')->on('{$referencedTable}');";
+                $foreignKeys[] = '            $table->foreign('.PhpLiteral::export($foreignKey).")->references('id')->on(".PhpLiteral::export($referencedTable).');';
             }
         }
 
