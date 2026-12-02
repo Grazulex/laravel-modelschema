@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Grazulex\LaravelModelschema\Examples;
 
 use Grazulex\LaravelModelschema\Support\FieldTypePlugin;
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 
 /**
  * Example plugin for JSON Schema field type
@@ -241,7 +242,7 @@ class JsonSchemaFieldTypePlugin extends FieldTypePlugin
      */
     public function getMigrationCall(string $fieldName, array $config): string
     {
-        $call = "\$table->json('{$fieldName}')";
+        $call = '$table->json('.PhpLiteral::export($fieldName).')';
 
         // Add nullable if configured
         if (isset($config['nullable']) && $config['nullable']) {
@@ -253,13 +254,13 @@ class JsonSchemaFieldTypePlugin extends FieldTypePlugin
             $default = is_string($config['default'])
                 ? $config['default']
                 : json_encode($config['default']);
-            $call .= "->default('{$default}')";
+            $call .= '->default('.PhpLiteral::export($default).')';
         }
 
         // Add comment with schema info
         if (isset($config['schema'])) {
             $schemaJson = json_encode($config['schema']);
-            $call .= "->comment('JSON Schema: {$schemaJson}')";
+            $call .= '->comment('.PhpLiteral::export('JSON Schema: '.$schemaJson).')';
         }
 
         return $call;

@@ -8,6 +8,7 @@ use Grazulex\LaravelModelschema\Schema\Field;
 use Grazulex\LaravelModelschema\Schema\ModelSchema;
 use Grazulex\LaravelModelschema\Support\FieldTypePlugin;
 use Grazulex\LaravelModelschema\Support\FieldTypePluginManager;
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 use Illuminate\Support\Str;
 
 /**
@@ -449,8 +450,8 @@ class AutoValidationService
     {
         $ruleStrings = [];
         foreach ($rules as $field => $fieldRules) {
-            $ruleString = implode('|', $fieldRules);
-            $ruleStrings[] = "'{$field}' => '{$ruleString}'";
+            $ruleString = implode('|', array_filter($fieldRules, 'is_string'));
+            $ruleStrings[] = PhpLiteral::export((string) $field).' => '.PhpLiteral::export($ruleString);
         }
 
         return '['.implode(', ', $ruleStrings).']';

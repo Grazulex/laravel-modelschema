@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Grazulex\LaravelModelschema\Examples;
 
 use Grazulex\LaravelModelschema\Support\FieldTypePlugin;
+use Grazulex\LaravelModelschema\Support\PhpLiteral;
 
 /**
  * Example plugin for URL field type
@@ -234,9 +235,9 @@ class UrlFieldTypePlugin extends FieldTypePlugin
      */
     public function getMigrationCall(string $fieldName, array $config): string
     {
-        $length = $config['max_length'] ?? 255;
+        $length = (int) ($config['max_length'] ?? 255);
 
-        $call = "\$table->string('{$fieldName}', {$length})";
+        $call = '$table->string('.PhpLiteral::export($fieldName).", {$length})";
 
         // Add nullable if configured
         if (isset($config['nullable']) && $config['nullable']) {
@@ -245,7 +246,7 @@ class UrlFieldTypePlugin extends FieldTypePlugin
 
         // Add default value
         if (isset($config['default'])) {
-            $call .= "->default('{$config['default']}')";
+            $call .= '->default('.PhpLiteral::export($config['default']).')';
         }
 
         return $call;
