@@ -60,7 +60,7 @@ class AutoValidationService
         $rules = [];
 
         foreach ($schema->getAllFields() as $field) {
-            $fieldRules = $this->generateFieldValidationRules($field);
+            $fieldRules = $this->generateFieldValidationRules($field, $schema->table);
             if ($fieldRules !== []) {
                 $rules[$field->name] = $fieldRules;
             }
@@ -71,8 +71,10 @@ class AutoValidationService
 
     /**
      * Generate validation rules for a single field
+     *
+     * @param  string|null  $table  Table of the schema, used for "unique" rules (a "{{table}}" placeholder is kept when null)
      */
-    public function generateFieldValidationRules(Field $field): array
+    public function generateFieldValidationRules(Field $field, ?string $table = null): array
     {
         $rules = [];
 
@@ -91,7 +93,14 @@ class AutoValidationService
         $laravelRules = $this->generateLaravelAttributeRules($field);
         $rules = array_merge($rules, $laravelRules);
 
-        return array_unique($rules);
+        // Add the constraints declared on the field itself (length, unique, rules, validation)
+        $rules = array_merge($rules, $this->generateFieldConstraintRules($field, $rules));
+
+        if ($table !== null && $table !== '') {
+            $rules = array_map(fn (mixed $rule): mixed => is_string($rule) ? str_replace('{{table}}', $table, $rule) : $rule, $rules);
+        }
+
+        return array_values(array_unique($rules, SORT_REGULAR));
     }
 
     /**
@@ -205,10 +214,52 @@ class AutoValidationService
                 $rule = str_replace('{{table}}', $targetTable, $rule);
             }
 
-            if (str_contains($rule, '{{values}}')) {
+            if ($rule === 'in:{{values}}') {
                 // For enum fields, get the allowed values
-                $values = $this->getEnumValues($field);
-                $rule = str_replace('{{values}}', implode(',', $values), $rule);
+                $rule = Field::inRule($this->getEnumValues($field));
+            }
+        }
+
+        return $rules;
+    }
+
+    /**
+     * Rules for the constraints declared directly on the field: "length", "unique",
+     * and the "rules" / "validation" lists written in the schema
+     *
+     * @param  array<int, mixed>  $currentRules  Rules generated so far (to avoid duplicating "max" and "unique")
+     * @return array<int, mixed>
+     */
+    private function generateFieldConstraintRules(Field $field, array $currentRules): array
+    {
+        $rules = [];
+
+        $hasRulePrefix = fn (string $prefix): bool => array_filter(
+            $currentRules,
+            fn (mixed $rule): bool => is_string($rule) && ($rule === $prefix || str_starts_with($rule, $prefix.':'))
+        ) !== [];
+
+        // Maximum length of string-like fields
+        $isStringLike = array_intersect(['string', 'email'], $currentRules) !== [];
+        if ($isStringLike && $field->length !== null && $field->length > 0 && ! $hasRulePrefix('max')) {
+            $rules[] = 'max:'.$field->length;
+        }
+
+        // Unique column
+        if ($field->unique && ! $hasRulePrefix('unique')) {
+            $rules[] = 'unique:{{table}},'.$field->name;
+        }
+
+        // Rules declared in the schema
+        foreach ([$field->validation, $field->rules] as $declaredRules) {
+            foreach ($declaredRules as $rule) {
+                if (is_string($rule) && str_contains($rule, '|')) {
+                    array_push($rules, ...array_values(array_filter(explode('|', $rule), fn (string $part): bool => $part !== '')));
+
+                    continue;
+                }
+
+                $rules[] = $rule;
             }
         }
 
@@ -388,14 +439,7 @@ class AutoValidationService
      */
     private function getEnumValues(Field $field): array
     {
-        $attributes = $field->attributes;
-
-        if (isset($attributes['values']) && is_array($attributes['values'])) {
-            return $attributes['values'];
-        }
-
-        // Fallback to empty array
-        return [];
+        return $field->getAllowedValues();
     }
 
     /**

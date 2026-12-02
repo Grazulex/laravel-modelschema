@@ -30,6 +30,16 @@ final class Field
      */
     public static function fromArray(string $name, array $config): self
     {
+        $attributes = $config['attributes'] ?? [];
+
+        // Enum and set fields may declare their allowed values at the field level ("values: [...]")
+        // as well as under "attributes": keep them so validation and migrations can use them
+        if (is_array($attributes) && ! isset($attributes['values'])
+            && in_array($config['type'] ?? null, ['enum', 'set'], true)
+            && isset($config['values']) && is_array($config['values'])) {
+            $attributes['values'] = $config['values'];
+        }
+
         return new self(
             name: $name,
             type: $config['type'] ?? 'string',
@@ -43,8 +53,47 @@ final class Field
             rules: $config['rules'] ?? [],
             validation: $config['validation'] ?? [],
             comment: $config['comment'] ?? null,
-            attributes: $config['attributes'] ?? [],
+            attributes: $attributes,
         );
+    }
+
+    /**
+     * Build an "in:" validation rule accepting exactly the given values
+     *
+     * Values containing a comma or a double quote are quoted the way Laravel's Rule::in() does,
+     * so they are not split into several allowed values.
+     *
+     * @param  array<int|string, mixed>  $values
+     */
+    public static function inRule(array $values): string
+    {
+        $values = array_map(
+            fn (mixed $value): string => is_bool($value) ? ($value ? '1' : '0') : (string) $value,
+            array_values(array_filter($values, fn (mixed $value): bool => is_scalar($value)))
+        );
+
+        $needsQuoting = array_filter(
+            $values,
+            fn (string $value): bool => str_contains($value, ',') || str_contains($value, '"') || $value !== mb_trim($value)
+        ) !== [];
+
+        if (! $needsQuoting) {
+            return 'in:'.implode(',', $values);
+        }
+
+        return 'in:'.implode(',', array_map(fn (string $value): string => '"'.str_replace('"', '""', $value).'"', $values));
+    }
+
+    /**
+     * Allowed values of an enum or set field (empty when none are declared)
+     *
+     * @return array<int|string, mixed>
+     */
+    public function getAllowedValues(): array
+    {
+        $values = $this->attributes['values'] ?? null;
+
+        return is_array($values) ? $values : [];
     }
 
     /**
@@ -95,6 +144,15 @@ final class Field
                 break;
             case 'email':
                 $rules[] = 'email';
+                if ($this->length !== null && $this->length !== 0) {
+                    $rules[] = "max:{$this->length}";
+                }
+                break;
+            case 'enum':
+                // Restrict the field to its declared values
+                if ($this->getAllowedValues() !== []) {
+                    $rules[] = self::inRule($this->getAllowedValues());
+                }
                 break;
             case 'uuid':
                 $rules[] = 'uuid';
