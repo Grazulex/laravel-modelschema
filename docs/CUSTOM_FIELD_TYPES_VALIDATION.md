@@ -281,6 +281,23 @@ La validation retourne un tableau structuré :
 - Types de champs personnalisés inexistants
 - Types ni built-in ni personnalisés
 
+### "Did you mean" Suggestions
+
+When a field type is unknown, the error message suggests the closest known type
+(built-in types such as `string` or `bigInteger`, and the available custom types):
+
+```
+Unknown custom field type 'strng' in field 'title' of schema 'Post'. Available custom types: enum, enumeration, ..., region. Did you mean 'string'?
+Unknown custom field type 'enumm' in field 'status' of schema 'Post'. Available custom types: enum, enumeration, ..., region. Did you mean 'enum'?
+```
+
+How the suggestion is chosen:
+
+- The comparison is case-insensitive (`biginteger` suggests `bigInteger`) and uses the Levenshtein distance; ties are broken with `similar_text()`.
+- A type is only suggested when it is within a third of the typed length in edits (at least 1, at most 3), so unrelated names such as `nonexistent_type` get no suggestion.
+- Types longer than 64 characters are not compared.
+- When nothing is close enough, the message is unchanged.
+
 ## Avertissements
 
 ### Avertissements de Performance

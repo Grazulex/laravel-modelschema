@@ -350,6 +350,13 @@ Field types are mapped through the `FieldTypeRegistry` (aliases and custom field
 | `validateYamlFileWithLineNumbers()` | Same, for a YAML file | `array` |
 | `exportJsonSchema()` | JSON Schema of the YAML schema format | `array` |
 | `exportJsonSchemaToFile()` | Write the JSON Schema to a file | `string` (path) |
+| `validateCustomFieldTypes()` | Validate field types and their configuration; unknown types get a "Did you mean" hint | `array` (`is_valid`, `errors`, `warnings`, ...) |
+
+When `validateCustomFieldTypes()` meets an unknown type that is close to a known one (built-in or custom, compared case-insensitively with the Levenshtein distance), the error ends with a suggestion:
+
+```
+Unknown custom field type 'strng' in field 'title' of schema 'Post'. Available custom types: enum, ..., region. Did you mean 'string'?
+```
 
 ### GenerationService
 
