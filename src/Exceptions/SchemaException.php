@@ -48,6 +48,13 @@ final class SchemaException extends Exception
         );
     }
 
+    public static function tableNotFound(string $table, ?string $connection = null): self
+    {
+        $suffix = in_array($connection, [null, ''], true) ? '' : " on connection '{$connection}'";
+
+        return new self("Table not found: '{$table}'{$suffix}");
+    }
+
     public static function invalidFieldType(string $fieldName, string $type): self
     {
         return new self("Invalid field type '{$type}' for field '{$fieldName}'");

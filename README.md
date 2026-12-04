@@ -43,6 +43,7 @@ Laravel ModelSchema provides **schema parsing, validation, and fragment generati
 - **🏷️ Schema Versioning** - Optional `version` key, validated and normalized on read, to order and compare schema revisions
 - **🟦 TypeScript Types** - Generate TypeScript interfaces or type aliases from the fields and relationships, for Inertia, Vue or React
 - **🧭 JSON Schema & Line Numbers** - Export a JSON Schema of the YAML format for editor autocompletion and CI validation, and get the line of each validation error
+- **🗄️ Database Import** - Reverse engineer existing tables (columns, indexes, foreign keys) into YAML schemas
 - **🔌 Plugin System** - Extensible field type plugins for custom functionality
 - **📊 Integration API** - Complete workflow for external packages (TurboMaker, Arc, etc.)
 - **✨ Extensible Design** - Custom field types, generators, and validation rules
@@ -66,6 +67,7 @@ composer require grazulex/laravel-modelschema
 - **`AlterMigrationGenerator`** - Incremental migrations from the diff between two versions of a schema
 - **`TypeScriptGenerator`** - TypeScript interfaces or type aliases for the frontend
 - **`JsonSchemaService`** - JSON Schema export of the YAML schema format, for editors and CI
+- **`SchemaImportService`** - YAML schemas imported from the tables of an existing database
 - **`FieldTypePluginManager`** - Manages extensible field type plugins for custom functionality
 
 ### Schema Structure
@@ -156,6 +158,27 @@ $errors = $schemaService->validateYamlWithLineNumbers($yamlContent);
 ```
 
 See the [JSON Schema and Line Numbers guide](docs/JSON_SCHEMA.md).
+
+### Importing from an Existing Database
+
+Generate schemas from the tables of an existing database: columns become fields, single-column indexes become `unique` / `index` flags, `created_at` / `updated_at` / `deleted_at` become the `timestamps` and `soft_deletes` options, and foreign keys become `belongsTo` relationships (with `hasMany`, `hasOne` and `belongsToMany` on the referenced tables).
+
+```php
+use Grazulex\LaravelModelschema\Services\SchemaImportService;
+
+$importer = new SchemaImportService();          // or new SchemaImportService('mysql')
+
+$yaml = $importer->importTableAsYaml('posts');  // core YAML of one table
+$schema = $importer->importTableAsSchema('posts');
+
+// One file per table (pivot tables are described by belongsToMany relationships)
+$report = $importer->importDatabaseToDirectory(resource_path('schemas'), [
+    'exclude' => ['password_reset_tokens', 'sessions'],
+]);
+// ['written' => ['posts' => '.../post.schema.yml', ...], 'skipped' => [...], 'warnings' => [...]]
+```
+
+The import only reads the database, through Laravel's schema builder, and works with every driver Laravel supports. What cannot be represented (default expressions, unsupported types, composite foreign keys) is reported in `warnings`. See the [Database Import guide](docs/SCHEMA_IMPORT.md).
 
 ## 🚀 Quick Start
 
@@ -366,6 +389,17 @@ Unknown custom field type 'strng' in field 'title' of schema 'Post'. Available c
 | `generateSingle()` | Generate single generator fragment | `array` |
 | `generateAlterMigration()` | Generate an incremental migration from two schema versions | `array` (`metadata`, `json`, `yaml`, `php`) |
 | `generateTypeScript()` | Generate a TypeScript interface or type alias from a schema | `array` (`metadata`, `json`, `yaml`, `ts`) |
+
+### SchemaImportService
+
+| Method | Description | Returns |
+|--------|-------------|---------|
+| `getTables()` | Importable tables of the connection | `array` |
+| `importTable()` | Import one table | `array` (`model`, `table`, `data`, `yaml`, `warnings`) |
+| `importTableAsYaml()` | Import one table as YAML | `string` |
+| `importTableAsSchema()` | Import one table as a `ModelSchema` | `ModelSchema` |
+| `importDatabase()` | Import every table, or the `tables` option | `array` keyed by table |
+| `importDatabaseToDirectory()` | Write one YAML file per table | `array` (`written`, `skipped`, `warnings`) |
 | `getAvailableGenerators()` | List available generators | `array` |
 
 ## 🔌 Trait-Based Field Type Plugin System
@@ -662,6 +696,7 @@ composer test-coverage
 - **🏷️ [Schema Versioning](docs/SCHEMA_VERSIONING.md)** - Declaring, validating and comparing schema versions
 - **🟦 [TypeScript Types](docs/TYPESCRIPT.md)** - TypeScript interfaces and type aliases generated from the schema
 - **🧭 [JSON Schema and Line Numbers](docs/JSON_SCHEMA.md)** - Editor/CI validation of YAML schemas and located validation errors
+- **🗄️ [Database Import](docs/SCHEMA_IMPORT.md)** - YAML schemas reverse engineered from an existing database
 - **🔒 [Security Features](docs/SECURITY.md)** - Comprehensive security validation and protection
 
 ### Integration Examples
