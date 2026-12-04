@@ -78,7 +78,8 @@ The package uses a "core" structure in YAML with trait-based field configuration
 │                                                             │
 │ Analysis Services                                          │
 │ ├─ SchemaDiffService (Schema Comparison)                  │
-│ └─ SchemaOptimizationService (Multi-dimensional Analysis) │
+│ ├─ SchemaOptimizationService (Multi-dimensional Analysis) │
+│ └─ SchemaImportService (Database Reverse Engineering)     │
 │                                                             │
 │ Field Type Plugin System                                   │
 │ ├─ FieldTypePluginManager                                  │
@@ -127,6 +128,17 @@ Advanced YAML parsing optimization service providing enterprise-level performanc
 - 2-10x faster selective section parsing 
 - 10-50x faster YAML validation
 - Automatic memory optimization for large schemas
+
+### SchemaImportService
+Reverse engineers existing tables into YAML schemas. It reads columns, indexes and foreign keys through Laravel's schema builder (any supported driver) and never writes to the database.
+
+**Key Methods:**
+- `getTables()` - Lists the importable tables of the connection
+- `importTable()` / `importTableAsYaml()` / `importTableAsSchema()` - Imports one table as data, YAML or a `ModelSchema`
+- `importDatabase()` - Imports every table (pivot tables become `belongsToMany` relationships)
+- `importDatabaseToDirectory()` - Writes one YAML file per table, keeping existing files unless asked to overwrite them
+
+Columns become fields, single-column indexes become `unique` / `index` flags, timestamp columns become the `timestamps` / `soft_deletes` options and foreign keys become `belongsTo`, `hasMany`, `hasOne` and `belongsToMany` relationships. What cannot be represented is returned as warnings. See [Database Import](SCHEMA_IMPORT.md).
 
 ### GenerationService
 Coordinates all generators to produce insertable fragments.
@@ -623,5 +635,6 @@ class CustomGenerator extends AbstractGenerator
 ### Extension Possibilities
 - GraphQL schema generation
 - OpenAPI specification generation
-- Database reverse engineering
 - Visual schema editor integration
+
+Database reverse engineering is available through `SchemaImportService` (see [Database Import](SCHEMA_IMPORT.md)).

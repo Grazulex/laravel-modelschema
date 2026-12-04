@@ -8,6 +8,31 @@ use Grazulex\LaravelModelschema\Schema\ModelSchema;
 
 class EnhancedValidationService
 {
+    /**
+     * Field types handled natively (anything else is treated as a custom type)
+     *
+     * @var list<string>
+     */
+    private const BUILT_IN_FIELD_TYPES = [
+        'string', 'text', 'longText', 'mediumText',
+        'integer', 'bigInteger', 'smallInteger', 'tinyInteger', 'mediumInteger',
+        'unsignedBigInteger', 'unsignedInteger', 'unsignedTinyInteger', 'unsignedSmallInteger', 'unsignedMediumInteger',
+        'decimal', 'float', 'double',
+        'boolean',
+        'date', 'datetime', 'timestamp', 'time', 'year',
+        'json', 'jsonb',
+        'uuid',
+        'email', 'url',
+        'binary',
+        'morphs',
+        'foreignId',
+    ];
+
+    /**
+     * Unknown types longer than this are not compared against known types
+     */
+    private const SUGGESTION_MAX_INPUT_LENGTH = 64;
+
     public function validateRelationshipConsistency(array $schemas): array
     {
         $circularDependencies = $this->detectCircularDependencies($schemas);
@@ -957,7 +982,8 @@ class EnhancedValidationService
         // Check if field type exists
         if ($this->isCustomFieldType($fieldType)) {
             if (! in_array($fieldType, $availableCustomTypes)) {
-                $errors[] = "Unknown custom field type '{$fieldType}' in field '{$field->name}' of schema '{$schemaName}'. Available custom types: ".implode(', ', $availableCustomTypes);
+                $errors[] = "Unknown custom field type '{$fieldType}' in field '{$field->name}' of schema '{$schemaName}'. Available custom types: ".implode(', ', $availableCustomTypes)
+                    .$this->buildFieldTypeSuggestion($fieldType, array_merge(self::BUILT_IN_FIELD_TYPES, array_values($availableCustomTypes)), '. ');
             } else {
                 // Validate custom field type configuration
                 $configValidation = $this->validateCustomFieldTypeConfiguration($field, $schemaName);
@@ -965,7 +991,8 @@ class EnhancedValidationService
                 $warnings = array_merge($warnings, $configValidation['warnings']);
             }
         } elseif (! $this->isBuiltInFieldType($fieldType)) {
-            $errors[] = "Unknown field type '{$fieldType}' in field '{$field->name}' of schema '{$schemaName}'. Type is neither built-in nor custom.";
+            $errors[] = "Unknown field type '{$fieldType}' in field '{$field->name}' of schema '{$schemaName}'. Type is neither built-in nor custom."
+                .$this->buildFieldTypeSuggestion($fieldType, array_merge(self::BUILT_IN_FIELD_TYPES, array_values($availableCustomTypes)), ' ');
         }
 
         // Validate field type specific attributes
@@ -1325,22 +1352,70 @@ class EnhancedValidationService
      */
     private function isCustomFieldType(string $fieldType): bool
     {
-        $builtInTypes = [
-            'string', 'text', 'longText', 'mediumText',
-            'integer', 'bigInteger', 'smallInteger', 'tinyInteger', 'mediumInteger',
-            'unsignedBigInteger', 'unsignedInteger', 'unsignedTinyInteger', 'unsignedSmallInteger', 'unsignedMediumInteger',
-            'decimal', 'float', 'double',
-            'boolean',
-            'date', 'datetime', 'timestamp', 'time', 'year',
-            'json', 'jsonb',
-            'uuid',
-            'email', 'url',
-            'binary',
-            'morphs',
-            'foreignId',
-        ];
+        return ! in_array($fieldType, self::BUILT_IN_FIELD_TYPES, true);
+    }
 
-        return ! in_array($fieldType, $builtInTypes);
+    /**
+     * Build the " Did you mean '...'?" hint for an unknown field type
+     *
+     * Returns an empty string when no known type is close enough, so the
+     * original message is left untouched.
+     *
+     * @param  array<int|string, string>  $candidates
+     */
+    private function buildFieldTypeSuggestion(string $fieldType, array $candidates, string $separator): string
+    {
+        $suggestion = $this->suggestFieldType($fieldType, $candidates);
+
+        return $suggestion === null ? '' : "{$separator}Did you mean '{$suggestion}'?";
+    }
+
+    /**
+     * Find the known field type closest to the given (unknown) type
+     *
+     * The comparison is case-insensitive and based on the Levenshtein distance.
+     * A candidate is only suggested when the distance stays within a third of
+     * the typed length (at least 1, at most 3 edits); ties are broken with
+     * similar_text(), then by candidate order.
+     *
+     * @param  array<int|string, string>  $candidates
+     */
+    private function suggestFieldType(string $fieldType, array $candidates): ?string
+    {
+        $needle = mb_strtolower(mb_trim($fieldType));
+        $length = mb_strlen($needle);
+
+        if ($length === 0 || $length > self::SUGGESTION_MAX_INPUT_LENGTH) {
+            return null;
+        }
+
+        $maxDistance = max(1, min(3, intdiv($length, 3)));
+        $best = null;
+        $bestDistance = PHP_INT_MAX;
+        $bestSimilarity = -1.0;
+
+        foreach ($candidates as $candidate) {
+            if ($candidate === '') {
+                continue;
+            }
+
+            $normalized = mb_strtolower($candidate);
+            $distance = levenshtein($needle, $normalized);
+
+            if ($distance > $maxDistance) {
+                continue;
+            }
+
+            similar_text($needle, $normalized, $similarity);
+
+            if ($distance < $bestDistance || ($distance === $bestDistance && $similarity > $bestSimilarity)) {
+                $best = $candidate;
+                $bestDistance = $distance;
+                $bestSimilarity = $similarity;
+            }
+        }
+
+        return $best;
     }
 
     /**
