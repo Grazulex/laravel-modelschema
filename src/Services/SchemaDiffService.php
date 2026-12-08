@@ -246,7 +246,7 @@ class SchemaDiffService
             $changes['nullable'] = [
                 'old' => $oldField->nullable,
                 'new' => $newField->nullable,
-                'breaking' => $oldField->nullable && ! $newField->nullable, // Making nullable field required is breaking
+                'breaking' => $oldField->nullable, // Making nullable field required is breaking
             ];
         }
 
@@ -264,7 +264,7 @@ class SchemaDiffService
             $changes['unique'] = [
                 'old' => $oldField->unique,
                 'new' => $newField->unique,
-                'breaking' => ! $oldField->unique && $newField->unique, // Adding unique constraint is potentially breaking
+                'breaking' => $newField->unique, // Adding unique constraint is potentially breaking
             ];
         }
 
